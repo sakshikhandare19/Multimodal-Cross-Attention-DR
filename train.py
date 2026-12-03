@@ -17,7 +17,7 @@ Examples:
     python train.py --model cross_attention_res
 
 Smoke test:
-    python train.py --model image_only --limit 100 --epochs 2
+    python train.py --model image_only --limit 100 --epochs 1
 
 Resume:
     python train.py --model image_only --resume
@@ -165,6 +165,56 @@ def validate_patient_splits(train_ds, val_ds):
         )
 
     print("Patient-wise train/validation separation verified.")
+
+
+def apply_stratified_limit(dataset, limit, seed, split_name):
+
+    if len(dataset) <= limit:
+        dataset.df = dataset.df.reset_index(drop=True)
+        return
+
+    labels = dataset.df["DR_ICDR"]
+    classes = sorted(labels.unique())
+
+    if limit < len(classes):
+        raise ValueError(
+            f"--limit must be at least {len(classes)} to include "
+            "every DR grade in the stratified subset."
+        )
+
+    per_class = limit // len(classes)
+    selected = []
+
+    for class_id in classes:
+        rows = dataset.df.loc[labels == class_id]
+        sample_count = min(per_class, len(rows))
+        selected.append(
+            rows.sample(
+                n=sample_count,
+                random_state=seed + int(class_id)
+            )
+        )
+
+    subset = pd.concat(selected)
+    remaining = dataset.df.loc[~dataset.df.index.isin(subset.index)]
+    extra_count = min(limit - len(subset), len(remaining))
+
+    if extra_count:
+        subset = pd.concat([
+            subset,
+            remaining.sample(n=extra_count, random_state=seed)
+        ])
+
+    dataset.df = subset.sample(
+        frac=1,
+        random_state=seed
+    ).reset_index(drop=True)
+
+    counts = dataset.df["DR_ICDR"].value_counts().sort_index()
+    print(
+        f"Stratified {split_name} subset: {len(dataset)} samples; "
+        f"class counts {counts.to_dict()}"
+    )
 
 
 # --------------------------------------------------
@@ -447,15 +497,14 @@ def main():
 
     if args.limit is not None:
 
-        train_ds.df = train_ds.df.iloc[
-            :args.limit
-        ].reset_index(drop=True)
-
         val_limit = max(20, args.limit // 5)
 
-        val_ds.df = val_ds.df.iloc[
-            :val_limit
-        ].reset_index(drop=True)
+        apply_stratified_limit(
+            train_ds, args.limit, args.seed, "training"
+        )
+        apply_stratified_limit(
+            val_ds, val_limit, args.seed, "validation"
+        )
 
         print(
             f"SMOKE TEST: {len(train_ds)} training / "

@@ -297,6 +297,21 @@ models_ready = len(models_available) > 0
 
 analysis_ready = pipeline_ready and models_ready
 
+demo_image_models = {
+    "image_only",
+    "simple_fusion",
+    "cross_attention",
+}.intersection(models_available)
+
+if demo_image_models:
+    st.warning(
+        "Quick-demo image checkpoints: Image only, Simple fusion, and "
+        "Cross-attention were each trained for 1 epoch on 100 "
+        "class-stratified training images and 20 validation images. "
+        "Their scores are for checking the interface only, not for "
+        "model comparison, research conclusions, or clinical use."
+    )
+
 
 st.markdown(
     '<div class="section-label">SYSTEM OVERVIEW</div>',

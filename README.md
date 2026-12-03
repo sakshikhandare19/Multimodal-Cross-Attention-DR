@@ -140,7 +140,7 @@ Optional model variant:
 python train.py --model cross_attention_res --epochs 10
 ```
 
-Check `python train.py --help` for batch size, learning rate, imbalance strategy, seed, run name, and resume options. Training writes checkpoints to `outputs/`.
+Check `python train.py --help` for batch size, learning rate, imbalance strategy, seed, run name, and resume options. For a quick smoke test, `--limit N` selects a seeded, class-stratified subset of up to N samples from each split; do not report smoke-test metrics as final results. Training writes checkpoints to `outputs/`.
 
 ### 3. Evaluate
 
